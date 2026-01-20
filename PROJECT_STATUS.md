@@ -17,9 +17,11 @@ make build                    # ✅ Compiles cleanly (with whisper.cpp CGO)
 make whisper                  # ✅ Builds whisper.cpp static library
 make model-download           # ✅ Downloads whisper model
 ./bin/mumble version          # ✅ Shows "Mumble version dev"
-./bin/mumble start            # ✅ Atomic PID file with flock locking
+./bin/mumble start            # ✅ Real-time transcription pipeline
 ./bin/mumble status           # ✅ Shows running status
 ./bin/mumble stop             # ✅ Clean shutdown with SIGTERM
+./bin/mumble configure        # ✅ Auto-detect working audio device
+./bin/mumble configure --list # ✅ List available audio devices
 make test                     # ✅ 60+ tests pass (audio, whisper, transcription)
 ```
 
@@ -35,7 +37,8 @@ mumble/
 │   │   ├── start.go
 │   │   ├── stop.go
 │   │   ├── status.go
-│   │   └── version.go
+│   │   ├── version.go
+│   │   └── configure.go     # Auto-detect audio device
 │   ├── config/              # ✅ Configuration management
 │   │   ├── config.go        # Full Config struct (8 sections)
 │   │   ├── defaults.go      # Sensible defaults
@@ -280,4 +283,4 @@ make model-list              # List downloaded models
 
 ---
 
-*Last updated: 2026-01-19 - Pipeline wired to CLI, fully functional*
+*Last updated: 2026-01-19 - Added configure command for auto-detecting audio devices*
