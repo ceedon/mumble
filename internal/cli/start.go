@@ -68,7 +68,6 @@ func runService(d *daemon.Daemon, cfg *config.Config) {
 	// Create output writer
 	logPath := config.ExpandPath(cfg.Service.LogFile)
 	writer := output.NewWriter(&cfg.Output, logPath)
-	writer.AddWriter(os.Stdout) // Also print to stdout
 	defer writer.Close()
 
 	// Create and initialize pipeline
