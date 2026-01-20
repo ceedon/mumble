@@ -9,6 +9,8 @@ import (
 
 	"github.com/ceedon/mumble/internal/config"
 	"github.com/ceedon/mumble/internal/daemon"
+	"github.com/ceedon/mumble/internal/output"
+	"github.com/ceedon/mumble/internal/pipeline"
 )
 
 var startCmd = &cobra.Command{
@@ -63,15 +65,34 @@ func runService(d *daemon.Daemon, cfg *config.Config) {
 	defer cancel()
 	defer d.Stop()
 
+	// Create output writer
+	logPath := config.ExpandPath(cfg.Service.LogFile)
+	writer := output.NewWriter(&cfg.Output, logPath)
+	writer.AddWriter(os.Stdout) // Also print to stdout
+	defer writer.Close()
+
+	// Create and initialize pipeline
+	p := pipeline.New(cfg)
+	p.SetResultHandler(writer.ResultHandler())
+
+	fmt.Printf("Loading whisper model: %s\n", cfg.Whisper.ModelPath)
+	if err := p.Initialize(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize pipeline: %v\n", err)
+		return
+	}
+	defer p.Close()
+
+	// Start the pipeline
+	if err := p.Start(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to start pipeline: %v\n", err)
+		return
+	}
+
 	fmt.Println("Service running (press Ctrl+C to stop)...")
+	fmt.Printf("Transcribing from: %s\n", cfg.Audio.Device)
+	fmt.Printf("Output: %s\n", logPath)
 
-	// TODO: Initialize and run the actual pipeline here:
-	// 1. Audio capture from PipeWire/PulseAudio/ALSA
-	// 2. Ring buffer for audio chunks
-	// 3. Whisper transcription
-	// 4. Output writer
-
-	// For now, just wait for shutdown signal
+	// Wait for shutdown signal
 	<-ctx.Done()
 
 	fmt.Println("\nShutting down...")

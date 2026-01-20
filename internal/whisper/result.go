@@ -91,3 +91,21 @@ func (r *Result) TimestampedLine() string {
 	ts := r.ProcessedAt.Format("2006-01-02 15:04:05")
 	return fmt.Sprintf("[%s] %s", ts, r.Text)
 }
+
+// IsPlaceholder returns true if the result is a whisper placeholder (not real speech).
+// Whisper outputs placeholders like [BLANK_AUDIO], [MUSIC], [APPLAUSE], etc.
+func (r *Result) IsPlaceholder() bool {
+	text := r.Text
+	if len(text) < 3 {
+		return false
+	}
+	// Check if text is wrapped in brackets like [BLANK_AUDIO]
+	if text[0] == '[' && text[len(text)-1] == ']' {
+		return true
+	}
+	// Check if text is wrapped in parentheses like (music)
+	if text[0] == '(' && text[len(text)-1] == ')' {
+		return true
+	}
+	return false
+}

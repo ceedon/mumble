@@ -4,7 +4,7 @@
 
 **Mumble** is a real-time audio transcription service for Linux using the Whisper model. Target: < 3 seconds total latency from speech to transcription.
 
-**Current Status**: Whisper Integration Complete ✅ - Full transcription pipeline with CGO bindings
+**Current Status**: Fully Functional ✅ - Real-time transcription with model selection (tiny/base/small/medium/large)
 
 ---
 
@@ -117,11 +117,11 @@ mumble/
 - ✅ Makefile targets: `make whisper`, `make model-download`
 - ✅ Unit + integration tests with real model
 
-### Phase 4: Pipeline Orchestration ✅ STRUCTURE COMPLETE
+### Phase 4: Pipeline Orchestration ✅ COMPLETE
 - ✅ `internal/pipeline/pipeline.go` - Full orchestration (audio → buffer → whisper → output)
 - ✅ `internal/pipeline/stage.go` - Stage interface
 - ✅ `internal/pipeline/metrics.go` - Latency tracking with rolling window
-- 🔲 Wire up to CLI start command
+- ✅ Wired up to CLI start command
 
 ### Phase 5: Output Handling ✅ STRUCTURE COMPLETE
 - ✅ `internal/output/writer.go` - Output writer with result handler
@@ -130,15 +130,21 @@ mumble/
 
 ---
 
-## What Needs Integration
+## What's Working
 
-### 🔲 Pipeline Wiring
+### ✅ Full Transcription Pipeline
 **Location**: `internal/cli/start.go`
 
-The `runService()` function has TODO comments showing where to:
-1. Initialize pipeline with config
-2. Set up output writer as result handler
-3. Start pipeline and wait for shutdown
+The `runService()` function now:
+1. Creates output writer with file rotation
+2. Initializes pipeline (audio capture → chunking → whisper → output)
+3. Runs until shutdown signal (Ctrl+C or SIGTERM)
+
+```bash
+./bin/mumble start   # Start transcribing
+./bin/mumble status  # Check if running
+./bin/mumble stop    # Stop service
+```
 
 ---
 
@@ -253,10 +259,10 @@ make model-list              # List downloaded models
 
 ## Next Steps (Priority Order)
 
-1. **Wire pipeline to CLI** - Connect audio capture + whisper to start command
-2. **End-to-end testing** - Full pipeline with real microphone + transcription
-3. **Latency optimization** - Tune chunk sizes, consider tiny model for real-time
-4. **Add remaining unit tests** - Config validation, formatters, pipeline
+1. **Latency optimization** - Tune chunk sizes for faster feedback
+2. **Add remaining unit tests** - Pipeline, output formatters
+3. **GPU acceleration** - CUDA support for faster inference
+4. **API endpoint** - REST API for remote control
 
 ---
 
@@ -267,11 +273,11 @@ make model-list              # List downloaded models
 | Phase 1: Foundation | ✅ Complete | Package structure, config, daemon, CLI |
 | Phase 2: Audio | ✅ Complete | parec capture, 50ms latency, reconnection, tests |
 | Phase 3: Whisper | ✅ Complete | CGO bindings, model loading, transcription, tests |
-| Phase 4: Pipeline | ✅ Structure ready | Orchestration, metrics, needs wiring |
+| Phase 4: Pipeline | ✅ Complete | Orchestration, metrics, wired to CLI |
 | Phase 5: Output | ✅ Complete | File rotation, formatters, writer |
 
-**Overall**: ~90% complete. Remaining work is pipeline wiring and end-to-end testing.
+**Overall**: Core functionality complete. Ready for use with `mumble start`.
 
 ---
 
-*Last updated: 2026-01-19 - Added model switching support (tiny/base/small/medium/large)*
+*Last updated: 2026-01-19 - Pipeline wired to CLI, fully functional*

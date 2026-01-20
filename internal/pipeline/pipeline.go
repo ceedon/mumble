@@ -170,8 +170,8 @@ func (p *Pipeline) Start(ctx context.Context) error {
 			latency := time.Since(start)
 			p.metrics.RecordChunk(int64(len(chunk)*4), latency)
 
-			// Skip empty results
-			if result.Text == "" {
+			// Skip empty or placeholder results
+			if result.Text == "" || result.IsPlaceholder() {
 				continue
 			}
 
