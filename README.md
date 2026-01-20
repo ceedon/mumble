@@ -4,34 +4,25 @@ Real-time audio transcription service for Linux using Whisper model with support
 
 ## Current Status
 
-**Phase 1 Complete ✅** - Working CLI with configuration and service management
+**Fully Functional ✅** - Low-latency streaming transcription (~3-4s latency)
 
-```bash
-make build                    # ✅ Compiles cleanly
-./bin/mumble version          # ✅ Shows version
-./bin/mumble start && status   # ✅ PID file management works  
-./bin/mumble stop              # ✅ Clean shutdown
-```
+## Features
 
-**In Development 🚧** - Audio capture, Whisper integration, real-time transcription
+- **Low-latency streaming transcription** (~3-4 second latency)
+- Real-time audio capture via PipeWire/PulseAudio
+- Whisper model integration (tiny/base/small/medium/large)
+- Auto-detect audio input devices
+- TOML configuration with XDG-compliant paths
+- Rotating log file output
 
-*See [PROJECT_STATUS.md](PROJECT_STATUS.md) for complete implementation roadmap*
-
-## Current Features
-
-- Command-line interface with start/stop/status commands
-- TOML configuration with user-local paths (XDG compliant)
-- PID file management for service lifecycle
-- Mock daemon foundation (real audio/transcription coming soon)
-
-## Planned Features
+## Installation
 
 ### Prerequisites
 
 - Go 1.21+
-- ALSA development libraries: `libasound2-dev`
-- PulseAudio development libraries: `libpulse-dev` (optional)
-- PipeWire development libraries: `pipewire-dev` (optional)
+- CMake (for building whisper.cpp)
+- GCC/G++ with OpenMP support
+- PipeWire or PulseAudio (for audio capture via `parec`)
 
 ### Build from Source
 
@@ -40,10 +31,17 @@ make build                    # ✅ Compiles cleanly
 git clone https://github.com/ceedon/mumble.git
 cd mumble
 
-# Build
+# First-time setup: build whisper.cpp and download model
+make dev-setup
+
+# Build mumble binary
 make build
 
-# The binary will be created in bin/mumble
+# Auto-detect your microphone
+./bin/mumble configure
+
+# Start transcribing
+./bin/mumble start
 ```
 
 ### Install as User Service
@@ -90,57 +88,27 @@ systemctl --user status mumble
 
 ## Configuration
 
-Configuration is stored in `~/.config/mumble/config.toml`. Example:
+Configuration is stored in `~/.config/mumble/config.toml`. Key sections:
 
 ```toml
-[service]
-# User-local directories (no root required)
-pid_file = "~/.local/state/mumble/mumble.pid"
-log_file = "~/.local/state/mumble/transcription.log"
-log_level = "info"
-
 [audio]
-source = "alsa"
-device = "default"
-sample_rate = 16000
-channels = 1
-buffer_size = 3072
+source = "pipewire"
+device = "default"  # Use ./bin/mumble configure to auto-detect
 
 [whisper]
-# Model path in user directory
-model_path = "~/.local/share/mumble/models/ggml-small.bin"
-model_size = "small"
+# tiny recommended for streaming mode (fast inference)
+model_size = "tiny"
 language = "auto"
 threads = 4
 
 [transcription]
-chunk_size = 30
-overlap = 5
-confidence_threshold = 0.5
-
-[output]
-log_format = "text"
-include_timestamps = true
-file_rotation = "daily"
-max_file_size_mb = 100
-
-[api]
-enabled = true
-port = 8080
-host = "127.0.0.1"
-auth_token = ""
-
-[webhooks]
-enabled = false
-url = ""
-timeout = 5000
-
-[hotkeys]
-start = "Ctrl+Alt+R"
-stop = "Ctrl+Alt+S"
-pause = "Ctrl+Alt+P"
-toggle_source = "Ctrl+Alt+M"
+# Streaming mode (default) - low-latency dictation
+streaming = true
+step_ms = 3000      # Transcribe every 3 seconds
+window_ms = 10000   # Use 10-second audio window
 ```
+
+See `config/config.example.toml` for full configuration options.
 
 ## Usage
 
@@ -148,244 +116,128 @@ toggle_source = "Ctrl+Alt+M"
 
 ```bash
 # Show version
-mumble --version
+mumble version
 
-# Run in foreground
-mumble run
+# Auto-detect and configure audio device
+mumble configure
+mumble configure --list  # List available devices
 
-# Start as daemon
+# Start transcription (runs in foreground)
 mumble start
 
-# Stop daemon
-mumble stop
-
-# Show status
+# Check if running
 mumble status
 
-# Use custom config
-mumble run --config /path/to/config.toml
+# Stop transcription
+mumble stop
 ```
 
-### HTTP API
+### Output
 
-When API is enabled, the following endpoints are available:
-
-- `GET /api/health` - Health check
-- `GET /api/status` - Current service status
-- `POST /api/transcription/start` - Start transcription
-- `POST /api/transcription/stop` - Stop transcription
-- `POST /api/transcription/pause` - Pause transcription
-- `GET /api/transcription` - Get current transcription
-
-Example:
+Transcription output is written to `~/.local/state/mumble/transcription.log`:
 
 ```bash
-# Check health
-curl http://localhost:8080/api/health
-
-# Start transcription
-curl -X POST http://localhost:8080/api/transcription/start
-
-# Get status
-curl http://localhost:8080/api/status
+# Watch transcription in real-time
+tail -f ~/.local/state/mumble/transcription.log
 ```
 
 ## Audio Sources
 
-### ALSA (Default)
+Mumble uses `parec` for audio capture, which works with both PipeWire and PulseAudio.
 
-ALSA is the default audio source and works with most Linux systems.
+### Auto-detect Device
 
-```toml
-[audio]
-source = "alsa"
-device = "default"  # Change to your device if needed
-```
-
-List available devices:
 ```bash
-aplay -L
-arecord -L
+# Find and configure a working microphone
+./bin/mumble configure
+
+# List all available audio sources
+./bin/mumble configure --list
 ```
 
-### PulseAudio
-
-For systems using PulseAudio:
+### Manual Configuration
 
 ```toml
 [audio]
-source = "pulse"
-device = "default"
+source = "pipewire"  # or "pulseaudio"
+device = "alsa_input.usb-Your_Microphone.analog-stereo"
 ```
 
-List available sources:
+List available sources manually:
 ```bash
 pactl list sources short
 ```
 
-### PipeWire
-
-For systems using PipeWire:
-
-```toml
-[audio]
-source = "pipewire"
-device = "default"
-```
-
 ## Whisper Models
 
-Download Whisper model to configured path:
+Models are downloaded to `~/.local/share/mumble/models/`.
 
 ```bash
-# Create model directory
-mkdir -p ~/.local/share/mumble/models
+# Download models via make targets
+make model-download-tiny     # ~75MB - recommended for streaming
+make model-download-base     # ~142MB
+make model-download-small    # ~466MB
+make model-download          # Downloads base model (default)
 
-# Download small model (~155MB)
-curl -L https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin \
-    -o ~/.local/share/mumble/models/ggml-small.bin
-
-# Or download medium model (~770MB)
-curl -L https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin \
-    -o ~/.local/share/mumble/models/ggml-medium.bin
+# List downloaded models
+make model-list
 ```
 
-Update configuration to use model:
+Configure which model to use:
 
 ```toml
 [whisper]
-model_path = "~/.local/share/mumble/models/ggml-small.bin"
-model_size = "small"
+model_size = "tiny"  # tiny, base, small, medium, or large
 ```
 
-Update configuration to use the model:
-
-```toml
-[whisper]
-model_path = "/usr/local/share/whisper/models/ggml-small.bin"
-model_size = "small"
-```
+**Recommendation**: Use `tiny` model for streaming mode (best latency).
 
 ## Development
 
-### Building
-
 ```bash
-make build
+make dev-setup    # First-time setup (whisper.cpp + model)
+make build        # Build mumble binary
+make test         # Run all tests
+make test-unit    # Run unit tests only (no whisper integration)
+make fmt          # Format code
+make lint         # Run linter
 ```
 
-### Running Tests
+## Architecture
 
-```bash
-make test
 ```
-
-### Formatting Code
-
-```bash
-make fmt
+mumble/
+├── cmd/mumble/           # CLI entry point
+├── internal/
+│   ├── cli/              # Cobra commands (start, stop, status, configure)
+│   ├── config/           # Configuration management
+│   ├── daemon/           # Process lifecycle (PID, signals)
+│   ├── audio/            # Audio capture via parec
+│   ├── whisper/          # Whisper CGO bindings
+│   ├── pipeline/         # Orchestration
+│   └── output/           # File rotation, formatters
+├── config/               # Example configuration
+└── third_party/whisper.cpp/  # Whisper C++ library
 ```
-
-### Linting
-
-```bash
-make lint
-```
-
-## Current Architecture
-
-- `cmd/mumble` - Main CLI application entry point ✅
-- `config/` - Configuration templates ✅
-- `Makefile` - Build system ✅
-
-**Planned Architecture (Phase 2+)**:
-- `internal/audio` - Audio capture and processing (PipeWire/PulseAudio)
-- `internal/whisper` - Whisper model integration  
-- `internal/service` - Daemon orchestration
-- `internal/output` - File logging and formatting
-- `internal/model` - Shared data structures
-- `test/` - Component and integration testing
-
-## Configuration
-
-Current configuration system supports all planned features (many still in development):
-
-```toml
-[service]
-pid_file = "~/.local/state/mumble/mumble.pid"
-log_file = "~/.local/state/mumble/transcription.log"
-log_level = "info"
-
-[audio]
-source = "alsa"  # pipewire, pulse coming soon
-device = "default"
-sample_rate = 16000
-channels = 1
-buffer_size = 3072
-
-[whisper]
-model_path = "~/.local/share/mumble/models/ggml-small.bin"
-model_size = "small"
-language = "auto"
-threads = 4
-
-[transcription]
-chunk_size = 30
-overlap = 5
-confidence_threshold = 0.5
-
-[output]
-log_format = "text"
-include_timestamps = true
-file_rotation = "daily"
-max_file_size_mb = 100
-
-[api]  # Planned
-enabled = true
-port = 8080
-host = "127.0.0.1"
-auth_token = ""
-
-[webhooks]  # Planned  
-enabled = false
-url = ""
-timeout = 5000
-
-[hotkeys]  # Planned
-start = "Ctrl+Alt+R"
-stop = "Ctrl+Alt+S"
-pause = "Ctrl+Alt+P"
-toggle_source = "Ctrl+Alt+M"
-```
-
-## Roadmap
-
-See [PROJECT_STATUS.md](PROJECT_STATUS.md) for detailed implementation status and next steps.
-
-**Current Phase**: Audio Foundation (real-time audio capture)
-
-**Next Phases**: Whisper integration → Service daemon → Testing infrastructure
 
 ## License
 
 MIT License
 
-## Contributing
-
-Contributions are welcome! Please see [PROJECT_STATUS.md](PROJECT_STATUS.md) for current development priorities and submit pull requests or open issues for bugs and feature requests.
-
-## Quick Test
+## Quick Start
 
 ```bash
 # Clone and build
 git clone https://github.com/ceedon/mumble.git && cd mumble
+make dev-setup    # Build whisper.cpp + download model
 make build
 
-# Test basic functionality  
-./bin/mumble version
-./bin/mumble start
-./bin/mumble status  
-./bin/mumble stop
-```
+# Configure audio device
+./bin/mumble configure
 
-Note: Real audio transcription coming in Phase 2. Current version provides CLI foundation and configuration system only.
+# Start transcribing
+./bin/mumble start
+
+# In another terminal, watch output
+tail -f ~/.local/state/mumble/transcription.log
+```

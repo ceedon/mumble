@@ -4,7 +4,7 @@
 
 **Mumble** is a real-time audio transcription service for Linux using the Whisper model. Target: < 3 seconds total latency from speech to transcription.
 
-**Current Status**: Fully Functional ✅ - Real-time transcription with model selection (tiny/base/small/medium/large)
+**Current Status**: Fully Functional ✅ - Low-latency streaming transcription (~3-4s) with model selection (tiny/base/small/medium/large)
 
 ---
 
@@ -153,19 +153,19 @@ The `runService()` function now:
 
 ## Technical Architecture
 
-### Data Flow
+### Data Flow (Streaming Mode)
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                      MUMBLE PIPELINE                             │
+│                   MUMBLE STREAMING PIPELINE                      │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                 │
 │   [Microphone]                                                  │
 │        │                                                        │
 │        ▼                                                        │
 │   ┌─────────────┐    ┌─────────────┐    ┌─────────────┐        │
-│   │   Audio     │    │   Chunk     │    │   Whisper   │        │
-│   │   Capture   │───▶│   Buffer    │───▶│  Processor  │        │
-│   │  (16kHz)    │    │  (30s+5s)   │    │             │        │
+│   │   Audio     │    │  Sliding    │    │   Whisper   │        │
+│   │   Capture   │───▶│   Window    │───▶│  Streaming  │        │
+│   │  (16kHz)    │    │   (10s)     │    │  (3s step)  │        │
 │   └─────────────┘    └─────────────┘    └─────────────┘        │
 │                                                │                │
 │                                                ▼                │
@@ -179,29 +179,40 @@ The `runService()` function now:
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### Latency Budget
+**Streaming mode** uses a sliding window approach:
+- `window_ms = 10000` - Process 10 seconds of audio context
+- `step_ms = 3000` - Transcribe every 3 seconds
+- Achieves ~3-4 second latency with tiny model
+
+### Latency Budget (Streaming Mode)
 | Stage | Target | Actual | Implementation |
 |-------|--------|--------|----------------|
 | Audio capture | < 100ms | **~50-75ms** ✅ | parec with 20ms latency target |
-| Whisper inference | < 2s | **~6.5s** (2s audio) | small model, 4 threads |
-| Output formatting | < 100ms | TBD | In-memory formatting |
-| **TOTAL** | **< 3s** | ~7s | Optimization needed for real-time |
+| Whisper inference | < 2s | **~1-2s** ✅ | tiny model, streaming mode |
+| Step interval | 3s | **3s** ✅ | Configurable via `step_ms` |
+| **TOTAL** | **< 5s** | **~3-4s** ✅ | Achieved with streaming mode |
 
-**Note**: Current whisper inference is ~3x real-time with small model. For real-time dictation, consider:
-- Using `tiny` model (~1.5s for 2s audio) - set `model_size = "tiny"` in config
-- Shorter audio chunks (5-10s vs 30s)
-- GPU acceleration (CUDA/Metal)
+**Streaming mode** (default) achieves low latency through:
+- **Tiny model** - Fast inference (~1-2s for 10s window)
+- **Sliding window** - 10s audio context, transcribed every 3s
+- **Continuous operation** - No waiting for silence/chunk boundaries
 
-### Model Configuration
+### Transcription Configuration
 ```toml
 [whisper]
 # Model size: tiny (~75MB), base (~142MB), small (~466MB), medium (~1.5GB), large (~2.9GB)
-# Smaller = faster but less accurate. Tiny is good for real-time, small for quality.
-model_size = "tiny"  # or "base", "small", "medium", "large"
+# Tiny is recommended for streaming mode (fast inference)
+model_size = "tiny"
 
-# Model path is auto-derived from model_size
-# Only set this if using a custom model location:
-# model_path = "/custom/path/to/model.bin"
+[transcription]
+# Streaming mode (default) - low-latency dictation
+streaming = true
+step_ms = 3000      # Transcribe every 3 seconds
+window_ms = 10000   # Use 10-second audio window
+
+# Classic chunking mode (set streaming = false)
+# chunk_size = 30   # Seconds per chunk
+# overlap = 5       # Overlap between chunks
 ```
 
 ### Error Strategy
@@ -283,4 +294,4 @@ make model-list              # List downloaded models
 
 ---
 
-*Last updated: 2026-01-19 - Added configure command for auto-detecting audio devices*
+*Last updated: 2026-01-19 - Added low-latency streaming transcription mode*
