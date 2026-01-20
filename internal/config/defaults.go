@@ -25,6 +25,9 @@ func Default() *Config {
 			ChunkSize:           30,
 			Overlap:             5,
 			ConfidenceThreshold: 0.5,
+			Streaming:           true,  // Streaming mode for low-latency
+			StepMs:              3000,  // Transcribe every 3 seconds
+			WindowMs:            10000, // Use 10-second audio window
 		},
 		Output: OutputConfig{
 			LogFormat:         "text",

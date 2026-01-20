@@ -21,15 +21,23 @@ var (
 // ResultHandler is called when transcription results are available.
 type ResultHandler func(*whisper.Result)
 
+// AudioBuffer is implemented by both ChunkBuffer and StreamingBuffer.
+type AudioBuffer interface {
+	Write(samples []float32) []float32
+	Flush() []float32
+	Clear()
+}
+
 // Pipeline orchestrates the audio capture → transcription → output flow.
 type Pipeline struct {
 	config  *config.Config
 	metrics *Metrics
 
-	capturer    audio.Capturer
-	chunkBuffer *audio.ChunkBuffer
-	transcriber whisper.Transcriber
-	handler     ResultHandler
+	capturer            audio.Capturer
+	audioBuffer         AudioBuffer
+	transcriber         whisper.Transcriber
+	streamingTranscriber *audio.StreamingTranscriber
+	handler             ResultHandler
 
 	mu      sync.Mutex
 	running bool
@@ -75,12 +83,21 @@ func (p *Pipeline) Initialize() error {
 		return fmt.Errorf("failed to open audio device: %w", err)
 	}
 
-	// Create chunk buffer (30s chunks with 5s overlap)
-	p.chunkBuffer = audio.NewChunkBuffer(
-		p.config.Transcription.ChunkSize,
-		p.config.Transcription.Overlap,
-		p.config.Audio.SampleRate,
-	)
+	// Create audio buffer (streaming or chunking mode)
+	if p.config.Transcription.Streaming {
+		p.audioBuffer = audio.NewStreamingBuffer(
+			p.config.Transcription.WindowMs,
+			p.config.Transcription.StepMs,
+			p.config.Audio.SampleRate,
+		)
+		p.streamingTranscriber = audio.NewStreamingTranscriber()
+	} else {
+		p.audioBuffer = audio.NewChunkBuffer(
+			p.config.Transcription.ChunkSize,
+			p.config.Transcription.Overlap,
+			p.config.Audio.SampleRate,
+		)
+	}
 
 	// Create transcriber
 	p.transcriber = whisper.NewTranscriberFromConfig(&p.config.Whisper)
@@ -125,14 +142,14 @@ func (p *Pipeline) Start(ctx context.Context) error {
 		}
 	}()
 
-	// Start chunking stage
+	// Start buffering stage (handles both streaming and chunking modes)
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
 		defer close(audioChunks)
 
 		for samples := range audioSamples {
-			if chunk := p.chunkBuffer.Write(samples); chunk != nil {
+			if chunk := p.audioBuffer.Write(samples); chunk != nil {
 				select {
 				case audioChunks <- chunk:
 				case <-ctx.Done():
@@ -142,7 +159,7 @@ func (p *Pipeline) Start(ctx context.Context) error {
 		}
 
 		// Flush remaining audio
-		if chunk := p.chunkBuffer.Flush(); chunk != nil {
+		if chunk := p.audioBuffer.Flush(); chunk != nil {
 			select {
 			case audioChunks <- chunk:
 			default:
@@ -173,6 +190,15 @@ func (p *Pipeline) Start(ctx context.Context) error {
 			// Skip empty or placeholder results
 			if result.Text == "" || result.IsPlaceholder() {
 				continue
+			}
+
+			// In streaming mode, extract only new text
+			if p.streamingTranscriber != nil {
+				newText := p.streamingTranscriber.ExtractNewText(result.Text)
+				if newText == "" {
+					continue
+				}
+				result.Text = newText
 			}
 
 			// Call result handler

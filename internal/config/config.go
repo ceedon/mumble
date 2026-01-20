@@ -42,9 +42,15 @@ type WhisperConfig struct {
 }
 
 type TranscriptionConfig struct {
+	// Classic chunking mode settings
 	ChunkSize           int     `toml:"chunk_size"`
 	Overlap             int     `toml:"overlap"`
 	ConfidenceThreshold float64 `toml:"confidence_threshold"`
+
+	// Streaming mode for low-latency transcription
+	Streaming bool `toml:"streaming"` // Enable streaming mode
+	StepMs    int  `toml:"step_ms"`   // Transcribe interval (default 3000ms)
+	WindowMs  int  `toml:"window_ms"` // Audio window size (default 10000ms)
 }
 
 type OutputConfig struct {

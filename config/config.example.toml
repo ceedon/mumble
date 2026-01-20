@@ -16,8 +16,8 @@ buffer_size = 3072
 
 [whisper]
 # Model size: tiny (~75MB), base (~142MB), small (~466MB), medium (~1.5GB), large (~2.9GB)
-# Smaller = faster but less accurate. Tiny is good for real-time, small for quality.
-model_size = "small"
+# Smaller = faster but less accurate. Tiny is recommended for streaming mode.
+model_size = "tiny"
 
 # Model path is auto-derived from model_size: ~/.local/share/mumble/models/ggml-{size}.bin
 # Only set this if using a custom model location:
@@ -30,8 +30,15 @@ language = "auto"
 threads = 4
 
 [transcription]
-chunk_size = 30
-overlap = 5
+# Streaming mode for low-latency dictation (~3-4s latency)
+streaming = true
+step_ms = 3000      # Transcribe every 3 seconds
+window_ms = 10000   # Use 10-second audio window
+
+# Classic chunking mode (set streaming = false to use)
+# chunk_size = 30   # Seconds per chunk
+# overlap = 5       # Overlap between chunks
+
 confidence_threshold = 0.5
 
 [output]

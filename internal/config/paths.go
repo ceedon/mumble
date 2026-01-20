@@ -73,7 +73,8 @@ func ModelPathForSize(size string) string {
 }
 
 // DefaultModelSize is the default whisper model to use.
-const DefaultModelSize = "small"
+// Tiny model for low-latency streaming transcription.
+const DefaultModelSize = "tiny"
 
 // ValidModelSizes contains all supported whisper model sizes.
 var ValidModelSizes = []string{"tiny", "base", "small", "medium", "large"}

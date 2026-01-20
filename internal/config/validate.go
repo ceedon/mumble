@@ -99,15 +99,31 @@ func (c *WhisperConfig) ValidateModelExists() error {
 }
 
 func (c *TranscriptionConfig) Validate() error {
-	if c.ChunkSize < 5 || c.ChunkSize > 30 {
-		return fmt.Errorf("chunk_size must be between 5 and 30 seconds, got %d", c.ChunkSize)
-	}
-	if c.Overlap < 0 || c.Overlap >= c.ChunkSize {
-		return fmt.Errorf("overlap must be between 0 and chunk_size-1, got %d", c.Overlap)
-	}
 	if c.ConfidenceThreshold < 0 || c.ConfidenceThreshold > 1 {
 		return fmt.Errorf("confidence_threshold must be between 0 and 1, got %f", c.ConfidenceThreshold)
 	}
+
+	if c.Streaming {
+		// Validate streaming mode parameters
+		if c.StepMs < 500 || c.StepMs > 10000 {
+			return fmt.Errorf("step_ms must be between 500 and 10000, got %d", c.StepMs)
+		}
+		if c.WindowMs < 3000 || c.WindowMs > 30000 {
+			return fmt.Errorf("window_ms must be between 3000 and 30000, got %d", c.WindowMs)
+		}
+		if c.StepMs >= c.WindowMs {
+			return fmt.Errorf("step_ms (%d) must be less than window_ms (%d)", c.StepMs, c.WindowMs)
+		}
+	} else {
+		// Validate classic chunking mode parameters
+		if c.ChunkSize < 5 || c.ChunkSize > 30 {
+			return fmt.Errorf("chunk_size must be between 5 and 30 seconds, got %d", c.ChunkSize)
+		}
+		if c.Overlap < 0 || c.Overlap >= c.ChunkSize {
+			return fmt.Errorf("overlap must be between 0 and chunk_size-1, got %d", c.Overlap)
+		}
+	}
+
 	return nil
 }
 
