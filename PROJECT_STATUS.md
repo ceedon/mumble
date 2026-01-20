@@ -4,7 +4,7 @@
 
 **Mumble** is a real-time audio transcription service for Linux using the Whisper model. Target: < 3 seconds total latency from speech to transcription.
 
-**Current Status**: Audio Capture Complete ✅ - Real-time audio capture via parec with ~50ms latency
+**Current Status**: Whisper Integration Complete ✅ - Full transcription pipeline with CGO bindings
 
 ---
 
@@ -13,14 +13,14 @@
 ### ✅ **What Works Right Now**
 
 ```bash
-make build                    # ✅ Compiles cleanly
+make build                    # ✅ Compiles cleanly (with whisper.cpp CGO)
+make whisper                  # ✅ Builds whisper.cpp static library
+make model-download           # ✅ Downloads whisper model
 ./bin/mumble version          # ✅ Shows "Mumble version dev"
 ./bin/mumble start            # ✅ Atomic PID file with flock locking
 ./bin/mumble status           # ✅ Shows running status
 ./bin/mumble stop             # ✅ Clean shutdown with SIGTERM
-./bin/mumble --config custom.toml start  # ✅ Custom config loading
-go vet ./...                  # ✅ No issues
-go test ./internal/audio/...  # ✅ 39 tests pass (buffer, conversion, capture)
+make test                     # ✅ 60+ tests pass (audio, whisper, transcription)
 ```
 
 ### 📁 **Package Structure (Implemented)**
@@ -53,10 +53,11 @@ mumble/
 │   │   ├── buffer_test.go   # Buffer unit tests
 │   │   ├── capture_test.go  # Conversion tests + benchmarks
 │   │   └── pipewire_test.go # Integration tests
-│   ├── whisper/             # ✅ Whisper integration (interface ready)
-│   │   ├── model.go         # Model info/validation
-│   │   ├── transcriber.go   # Transcriber interface + mock
-│   │   └── result.go        # Result formatting (SRT/VTT/JSON)
+│   ├── whisper/             # ✅ Whisper integration (fully implemented)
+│   │   ├── model.go         # Model info/validation/download URLs
+│   │   ├── transcriber.go   # WhisperTranscriber with CGO bindings
+│   │   ├── result.go        # Result formatting (SRT/VTT/JSON)
+│   │   └── transcriber_test.go # Unit + integration tests
 │   ├── pipeline/            # ✅ Orchestration
 │   │   ├── pipeline.go      # Main coordinator
 │   │   ├── stage.go         # Stage interface
@@ -105,11 +106,16 @@ mumble/
 - ✅ `internal/audio/mock.go` - MockCapturer (sine wave, silence, WAV file)
 - ✅ Unit tests: 39 tests covering buffers, conversion, capture lifecycle
 
-### Phase 3: Whisper Integration ✅ STRUCTURE COMPLETE
+### Phase 3: Whisper Integration ✅ COMPLETE
 - ✅ `internal/whisper/model.go` - Model validation, download URLs
-- ✅ `internal/whisper/transcriber.go` - Transcriber interface + MockTranscriber
+- ✅ `internal/whisper/transcriber.go` - Full CGO bindings to whisper.cpp
+  - Model loading with validation
+  - Transcription with segment callbacks
+  - Context cancellation support
+  - MockTranscriber for testing
 - ✅ `internal/whisper/result.go` - Result struct with SRT/VTT/JSON formatting
-- 🔲 Actual whisper.cpp CGO bindings
+- ✅ Makefile targets: `make whisper`, `make model-download`
+- ✅ Unit + integration tests with real model
 
 ### Phase 4: Pipeline Orchestration ✅ STRUCTURE COMPLETE
 - ✅ `internal/pipeline/pipeline.go` - Full orchestration (audio → buffer → whisper → output)
@@ -125,14 +131,6 @@ mumble/
 ---
 
 ## What Needs Integration
-
-### 🔲 Whisper.cpp Bindings
-**Location**: `internal/whisper/transcriber.go`
-
-The interface is ready. Need to:
-1. Add CGO bindings to whisper.cpp
-2. Implement `Load()` to initialize whisper context
-3. Implement `Transcribe()` to process audio chunks
 
 ### 🔲 Pipeline Wiring
 **Location**: `internal/cli/start.go`
@@ -176,9 +174,14 @@ The `runService()` function has TODO comments showing where to:
 | Stage | Target | Actual | Implementation |
 |-------|--------|--------|----------------|
 | Audio capture | < 100ms | **~50-75ms** ✅ | parec with 20ms latency target |
-| Whisper inference | < 2s | TBD | small model, 4 threads |
+| Whisper inference | < 2s | **~6.5s** (2s audio) | small model, 4 threads |
 | Output formatting | < 100ms | TBD | In-memory formatting |
-| **TOTAL** | **< 3s** | | |
+| **TOTAL** | **< 3s** | ~7s | Optimization needed for real-time |
+
+**Note**: Current whisper inference is ~3x real-time with small model. For real-time dictation, consider:
+- Using `tiny` model (~1.5s for 2s audio)
+- Shorter audio chunks (5-10s vs 30s)
+- GPU acceleration (CUDA/Metal)
 
 ### Error Strategy
 | Phase | Error Type | Action |
@@ -190,56 +193,57 @@ The `runService()` function has TODO comments showing where to:
 
 ---
 
-## Dependencies (Clean)
+## Dependencies
 
 ```go
 require (
     github.com/BurntSushi/toml v1.6.0
     github.com/spf13/cobra v1.10.2
-)
-
-require (
-    github.com/inconshreveable/mousetrap v1.1.0 // indirect
-    github.com/spf13/pflag v1.0.10 // indirect
+    github.com/ggerganov/whisper.cpp/bindings/go  // CGO bindings (local replace)
 )
 ```
 
-Future additions when integrating:
-- `github.com/ggerganov/whisper.cpp/bindings/go` - Whisper model
-- `github.com/natefinch/lumberjack` - Log rotation (optional, we have our own)
+**Build Requirements**:
+- `cmake` - For building whisper.cpp
+- `gcc`/`g++` - C/C++ compiler with OpenMP support
+- ~500MB disk space for whisper.cpp build
+- ~150MB-500MB for whisper model files
 
 ---
 
 ## Verification Commands
 
 ```bash
+# First-time setup
+make dev-setup               # Build whisper.cpp + download base model
+
 # Build
-make build
+make build                   # Build mumble binary (requires whisper.cpp)
+make whisper                 # Build only whisper.cpp static library
 
-# Unit tests
-make test
+# Tests
+make test                    # Run all tests
+make test-unit               # Run unit tests only (no whisper integration)
 
-# Manual test: start daemon
-./bin/mumble start
-./bin/mumble status  # Should show running
+# Model management
+make model-download-tiny     # Download tiny model (~75MB)
+make model-download-base     # Download base model (~142MB)
+make model-download-small    # Download small model (~466MB)
+make model-list              # List downloaded models
 
-# Check PID file locking (race condition fix)
-./bin/mumble start   # Should fail "already running"
-
-# Stop daemon
-./bin/mumble stop
-
-# Verify config validation
-./bin/mumble --config /nonexistent start  # Should error gracefully
+# Manual daemon test
+./bin/mumble start           # Start daemon
+./bin/mumble status          # Show running status
+./bin/mumble stop            # Stop daemon
 ```
 
 ---
 
 ## Next Steps (Priority Order)
 
-1. **Add whisper.cpp CGO bindings** - Enable actual transcription
-2. **Wire pipeline to CLI** - Connect audio capture to start command
-3. **Integration testing** - Full pipeline with real audio
+1. **Wire pipeline to CLI** - Connect audio capture + whisper to start command
+2. **End-to-end testing** - Full pipeline with real microphone + transcription
+3. **Latency optimization** - Tune chunk sizes, consider tiny model for real-time
 4. **Add remaining unit tests** - Config validation, formatters, pipeline
 
 ---
@@ -250,12 +254,12 @@ make test
 |-------|--------|-------------|
 | Phase 1: Foundation | ✅ Complete | Package structure, config, daemon, CLI |
 | Phase 2: Audio | ✅ Complete | parec capture, 50ms latency, reconnection, tests |
-| Phase 3: Whisper | ✅ Interface ready | Transcriber interface, needs CGO bindings |
+| Phase 3: Whisper | ✅ Complete | CGO bindings, model loading, transcription, tests |
 | Phase 4: Pipeline | ✅ Structure ready | Orchestration, metrics, needs wiring |
 | Phase 5: Output | ✅ Complete | File rotation, formatters, writer |
 
-**Overall**: ~80% complete. Remaining work is whisper.cpp integration and pipeline wiring.
+**Overall**: ~90% complete. Remaining work is pipeline wiring and end-to-end testing.
 
 ---
 
-*Last updated: 2026-01-19 - Audio capture complete with low-latency tuning*
+*Last updated: 2026-01-19 - Whisper integration complete with CGO bindings*

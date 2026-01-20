@@ -43,3 +43,4 @@ models/
 # Build
 dist/
 build/
+third_party/
