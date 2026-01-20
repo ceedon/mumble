@@ -1,0 +1,8 @@
+# Ignore downloaded audio fixtures (they can be regenerated)
+*.wav
+*.flac
+*.mp3
+*.ogg
+
+# Keep the README
+!README.md
