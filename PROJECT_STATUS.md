@@ -4,7 +4,7 @@
 
 **Mumble** is a real-time audio transcription service for Linux using the Whisper model. Target: < 3 seconds total latency from speech to transcription.
 
-**Current Status**: Architecture Refactor Complete ✅ - Full package structure implemented, ready for integration
+**Current Status**: Audio Capture Complete ✅ - Real-time audio capture via parec with ~50ms latency
 
 ---
 
@@ -20,7 +20,7 @@ make build                    # ✅ Compiles cleanly
 ./bin/mumble stop             # ✅ Clean shutdown with SIGTERM
 ./bin/mumble --config custom.toml start  # ✅ Custom config loading
 go vet ./...                  # ✅ No issues
-go test ./...                 # ✅ Compiles (no test files yet)
+go test ./internal/audio/...  # ✅ 39 tests pass (buffer, conversion, capture)
 ```
 
 ### 📁 **Package Structure (Implemented)**
@@ -45,10 +45,14 @@ mumble/
 │   │   ├── pidfile.go       # Atomic PID file with flock
 │   │   ├── signals.go       # Signal handling
 │   │   └── daemon.go        # Daemon coordination
-│   ├── audio/               # ✅ Audio capture (interface ready)
-│   │   ├── capture.go       # Capturer interface
-│   │   ├── pipewire.go      # PipeWire backend (stub)
-│   │   └── buffer.go        # Ring buffer + ChunkBuffer
+│   ├── audio/               # ✅ Audio capture (fully implemented)
+│   │   ├── capture.go       # Capturer interface + format conversion
+│   │   ├── pipewire.go      # PipeWire/PulseAudio backend via parec
+│   │   ├── buffer.go        # RingBuffer + ChunkBuffer
+│   │   ├── mock.go          # MockCapturer for testing
+│   │   ├── buffer_test.go   # Buffer unit tests
+│   │   ├── capture_test.go  # Conversion tests + benchmarks
+│   │   └── pipewire_test.go # Integration tests
 │   ├── whisper/             # ✅ Whisper integration (interface ready)
 │   │   ├── model.go         # Model info/validation
 │   │   ├── transcriber.go   # Transcriber interface + mock
@@ -91,11 +95,15 @@ mumble/
 - ✅ Delete empty `pkg/` directories
 - ✅ Clean up go.mod (53 → 4 dependencies)
 
-### Phase 2: Audio Foundation ✅ STRUCTURE COMPLETE
-- ✅ `internal/audio/capture.go` - Capturer interface defined
-- ✅ `internal/audio/pipewire.go` - PipeWire backend stub (needs CGO bindings)
+### Phase 2: Audio Foundation ✅ COMPLETE
+- ✅ `internal/audio/capture.go` - Capturer interface + float32↔int16 conversion
+- ✅ `internal/audio/pipewire.go` - Full implementation via parec subprocess
+  - Device enumeration via `pactl list sources`
+  - Low-latency capture (20ms target, ~50-75ms first sample)
+  - Automatic reconnection with exponential backoff
 - ✅ `internal/audio/buffer.go` - RingBuffer and ChunkBuffer (30s + 5s overlap)
-- 🔲 Actual PipeWire/PulseAudio integration via CGO or subprocess
+- ✅ `internal/audio/mock.go` - MockCapturer (sine wave, silence, WAV file)
+- ✅ Unit tests: 39 tests covering buffers, conversion, capture lifecycle
 
 ### Phase 3: Whisper Integration ✅ STRUCTURE COMPLETE
 - ✅ `internal/whisper/model.go` - Model validation, download URLs
@@ -117,14 +125,6 @@ mumble/
 ---
 
 ## What Needs Integration
-
-### 🔲 PipeWire Audio Capture
-**Location**: `internal/audio/pipewire.go`
-
-Options for implementation:
-1. **CGO bindings to libpipewire** - Most efficient, lowest latency
-2. **Subprocess using pw-record** - Simpler, slightly higher latency
-3. **PulseAudio compat layer** - Use existing Go PulseAudio libraries
 
 ### 🔲 Whisper.cpp Bindings
 **Location**: `internal/whisper/transcriber.go`
@@ -173,12 +173,12 @@ The `runService()` function has TODO comments showing where to:
 ```
 
 ### Latency Budget
-| Stage | Target | Implementation |
-|-------|--------|----------------|
-| Audio capture | < 100ms | PipeWire stream |
-| Whisper inference | < 2s | small model, 4 threads |
-| Output formatting | < 100ms | In-memory formatting |
-| **TOTAL** | **< 3s** | |
+| Stage | Target | Actual | Implementation |
+|-------|--------|--------|----------------|
+| Audio capture | < 100ms | **~50-75ms** ✅ | parec with 20ms latency target |
+| Whisper inference | < 2s | TBD | small model, 4 threads |
+| Output formatting | < 100ms | TBD | In-memory formatting |
+| **TOTAL** | **< 3s** | | |
 
 ### Error Strategy
 | Phase | Error Type | Action |
@@ -238,10 +238,9 @@ make test
 ## Next Steps (Priority Order)
 
 1. **Add whisper.cpp CGO bindings** - Enable actual transcription
-2. **Implement PipeWire capture** - Choose subprocess or CGO approach
-3. **Wire pipeline to CLI** - Connect all components in start command
-4. **Add unit tests** - Test buffer, config validation, formatters
-5. **Integration testing** - Full pipeline with real audio
+2. **Wire pipeline to CLI** - Connect audio capture to start command
+3. **Integration testing** - Full pipeline with real audio
+4. **Add remaining unit tests** - Config validation, formatters, pipeline
 
 ---
 
@@ -250,13 +249,13 @@ make test
 | Phase | Status | What's Done |
 |-------|--------|-------------|
 | Phase 1: Foundation | ✅ Complete | Package structure, config, daemon, CLI |
-| Phase 2: Audio | ✅ Interface ready | Capturer interface, buffer, needs PipeWire impl |
+| Phase 2: Audio | ✅ Complete | parec capture, 50ms latency, reconnection, tests |
 | Phase 3: Whisper | ✅ Interface ready | Transcriber interface, needs CGO bindings |
 | Phase 4: Pipeline | ✅ Structure ready | Orchestration, metrics, needs wiring |
 | Phase 5: Output | ✅ Complete | File rotation, formatters, writer |
 
-**Overall**: ~70% of architecture implemented. Remaining work is integration (CGO bindings, wiring).
+**Overall**: ~80% complete. Remaining work is whisper.cpp integration and pipeline wiring.
 
 ---
 
-*Last updated: 2025-01-19 - Architecture refactor complete*
+*Last updated: 2026-01-19 - Audio capture complete with low-latency tuning*
