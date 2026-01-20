@@ -151,13 +151,25 @@ func (c *PipeWireCapturer) Start(ctx context.Context, samples chan<- []float32) 
 	}
 }
 
+// Latency settings for real-time dictation
+const (
+	// Target latency in milliseconds - low enough for responsive dictation
+	// but high enough to avoid buffer underruns
+	TargetLatencyMs = 20
+
+	// Process time per request in milliseconds
+	ProcessTimeMs = 10
+)
+
 // runCapture runs a single capture session with parec.
 func (c *PipeWireCapturer) runCapture(ctx context.Context, samples chan<- []float32) error {
-	// Build parec command
+	// Build parec command with low-latency settings
 	args := []string{
 		"--format=s16le",
 		fmt.Sprintf("--rate=%d", c.format.SampleRate),
 		fmt.Sprintf("--channels=%d", c.format.Channels),
+		fmt.Sprintf("--latency-msec=%d", TargetLatencyMs),
+		fmt.Sprintf("--process-time-msec=%d", ProcessTimeMs),
 	}
 
 	// Add device if specified
@@ -224,8 +236,10 @@ func (c *PipeWireCapturer) runCapture(ctx context.Context, samples chan<- []floa
 
 // readAudioData reads raw audio bytes and converts to float32 samples.
 func (c *PipeWireCapturer) readAudioData(r io.Reader, samples chan<- []float32) error {
-	// Read in chunks of 4096 bytes (2048 samples at 16-bit)
-	buf := make([]byte, 4096)
+	// Read in small chunks for low latency
+	// 20ms at 16kHz mono 16-bit = 320 samples = 640 bytes
+	// Use 1280 bytes (40ms) to balance latency vs syscall overhead
+	buf := make([]byte, 1280)
 
 	for {
 		n, err := r.Read(buf)
