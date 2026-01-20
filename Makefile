@@ -28,13 +28,13 @@ all: whisper build
 build: $(WHISPER_LIB)
 	@echo "Building $(BINARY)..."
 	@mkdir -p $(BUILD_DIR)
-	go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) ./$(CMD_DIR)
+	go build -tags whisper $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) ./$(CMD_DIR)
 
 # Build without whisper (for testing non-whisper code)
-build-lite:
-	@echo "Building $(BINARY) (lite, no whisper)..."
+build-stub:
+	@echo "Building $(BINARY) (stub mode, no whisper.cpp required)..."
 	@mkdir -p $(BUILD_DIR)
-	go build -tags nowhistper $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) ./$(CMD_DIR)
+	CGO_ENABLED=0 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) ./$(CMD_DIR)
 
 clean:
 	@echo "Cleaning..."
@@ -45,7 +45,12 @@ clean:
 clean-all: clean whisper-clean
 
 test: $(WHISPER_LIB)
-	@echo "Running tests..."
+	@echo "Running tests (with whisper.cpp)..."
+	go test -tags whisper -v ./...
+
+# Run tests without whisper.cpp (stub mode)
+test-stub:
+	@echo "Running tests (stub mode, no whisper.cpp required)..."
 	go test -v ./...
 
 # Run tests without whisper integration tests
@@ -145,8 +150,8 @@ help:
 	@echo ""
 	@echo "Build targets:"
 	@echo "  all          - Build whisper.cpp and mumble (default)"
-	@echo "  build        - Build the mumble binary"
-	@echo "  build-lite   - Build without whisper (for testing)"
+	@echo "  build        - Build the mumble binary (requires whisper.cpp)"
+	@echo "  build-stub   - Build without whisper.cpp (stub mode)"
 	@echo "  clean        - Clean build artifacts"
 	@echo "  clean-all    - Clean everything including whisper.cpp"
 	@echo ""
@@ -163,7 +168,8 @@ help:
 	@echo ""
 	@echo "Development:"
 	@echo "  dev-setup    - Full development setup"
-	@echo "  test         - Run all tests"
+	@echo "  test         - Run all tests (requires whisper.cpp)"
+	@echo "  test-stub    - Run tests without whisper.cpp"
 	@echo "  test-unit    - Run unit tests only (no integration)"
 	@echo "  deps         - Install Go dependencies"
 	@echo "  fmt          - Format code"

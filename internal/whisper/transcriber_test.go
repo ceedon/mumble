@@ -42,12 +42,20 @@ func TestWhisperTranscriber_LoadNotFound(t *testing.T) {
 	if err == nil {
 		t.Error("expected error for non-existent model")
 	}
+	// Skip detailed error check when whisper.cpp stub is in use
+	if err == ErrWhisperNotAvailable {
+		t.Skip("whisper.cpp not available, skipping detailed test")
+	}
 }
 
 func TestWhisperTranscriber_TranscribeNotLoaded(t *testing.T) {
 	tr := NewTranscriber(DefaultOptions())
 
 	_, err := tr.Transcribe(context.Background(), []float32{0.0})
+	// When whisper.cpp stub is in use, we get ErrWhisperNotAvailable instead
+	if err == ErrWhisperNotAvailable {
+		t.Skip("whisper.cpp not available, skipping detailed test")
+	}
 	if err != ErrNotInitialized {
 		t.Errorf("expected ErrNotInitialized, got %v", err)
 	}
@@ -218,6 +226,9 @@ func TestWhisperTranscriber_LoadReal(t *testing.T) {
 	tr := NewTranscriber(DefaultOptions())
 
 	if err := tr.Load(modelPath); err != nil {
+		if err == ErrWhisperNotAvailable {
+			t.Skip("whisper.cpp not available, skipping integration test")
+		}
 		t.Fatalf("failed to load model: %v", err)
 	}
 	defer tr.Close()
@@ -243,6 +254,9 @@ func TestWhisperTranscriber_TranscribeSilence(t *testing.T) {
 	})
 
 	if err := tr.Load(modelPath); err != nil {
+		if err == ErrWhisperNotAvailable {
+			t.Skip("whisper.cpp not available, skipping integration test")
+		}
 		t.Fatalf("failed to load model: %v", err)
 	}
 	defer tr.Close()
@@ -274,6 +288,9 @@ func TestWhisperTranscriber_TranscribeSineWave(t *testing.T) {
 	})
 
 	if err := tr.Load(modelPath); err != nil {
+		if err == ErrWhisperNotAvailable {
+			t.Skip("whisper.cpp not available, skipping integration test")
+		}
 		t.Fatalf("failed to load model: %v", err)
 	}
 	defer tr.Close()
