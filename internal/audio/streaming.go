@@ -3,6 +3,8 @@ package audio
 import (
 	"strings"
 	"sync"
+
+	"github.com/lithammer/fuzzysearch/fuzzy"
 )
 
 // StreamingBuffer implements whisper.cpp's streaming approach for low-latency
@@ -109,7 +111,8 @@ func (s *StreamingTranscriber) Reset() {
 }
 
 // findNewSuffix finds text in 'current' that is new compared to 'previous'.
-// It looks for where 'current' diverges from 'previous' and returns the suffix.
+// Uses character-level longest common substring to find overlap, handling
+// Whisper's variable transcription without hardcoded word mappings.
 func findNewSuffix(previous, current string) string {
 	if previous == "" {
 		return current
@@ -118,69 +121,120 @@ func findNewSuffix(previous, current string) string {
 		return ""
 	}
 
-	// Normalize for comparison
-	prevWords := tokenize(previous)
-	currWords := tokenize(current)
+	// Normalize for comparison (lowercase, minimal punctuation)
+	prevNorm := normalize(previous)
+	currNorm := normalize(current)
 
-	if len(prevWords) == 0 {
-		return current
-	}
-	if len(currWords) == 0 {
+	if prevNorm == currNorm {
 		return ""
 	}
 
-	// Find the longest suffix of prevWords that matches a prefix of currWords
-	// This handles the sliding window overlap
-	matchLen := findOverlap(prevWords, currWords)
+	// Find where the end of prev appears in curr using longest common substring
+	// We want to find the longest suffix of prev that appears in curr
+	overlapEnd := findLongestSuffixMatch(prevNorm, currNorm)
 
-	if matchLen >= len(currWords) {
-		// No new content
-		return ""
+	if overlapEnd >= len(currNorm) {
+		return "" // No new content
 	}
 
-	// Return words after the overlap
-	newWords := currWords[matchLen:]
-	return strings.Join(newWords, " ")
+	// Return the new portion after the overlap
+	newText := strings.TrimSpace(currNorm[overlapEnd:])
+	return newText
 }
 
-// tokenize splits text into words for comparison.
-func tokenize(text string) []string {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
+// normalize prepares text for comparison: lowercase, collapse whitespace, remove most punctuation.
+func normalize(text string) string {
+	text = strings.ToLower(text)
+
+	var result strings.Builder
+	lastWasSpace := true // Start true to trim leading space
+
+	for _, r := range text {
+		isAlphaNum := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
+		if isAlphaNum {
+			result.WriteRune(r)
+			lastWasSpace = false
+		} else if !lastWasSpace {
+			result.WriteRune(' ')
+			lastWasSpace = true
+		}
 	}
-	return strings.Fields(text)
+
+	return strings.TrimSpace(result.String())
 }
 
-// findOverlap finds how many words from the end of 'prev' match
-// the beginning of 'curr'. Returns the number of matching words.
-func findOverlap(prev, curr []string) int {
-	maxOverlap := len(prev)
-	if maxOverlap > len(curr) {
-		maxOverlap = len(curr)
+// findLongestSuffixMatch finds the position in curr after the longest matching suffix of prev.
+// Returns the character position in curr where new content begins.
+func findLongestSuffixMatch(prev, curr string) int {
+	if len(prev) == 0 || len(curr) == 0 {
+		return 0
 	}
 
-	// Try progressively smaller overlaps
-	for overlapLen := maxOverlap; overlapLen > 0; overlapLen-- {
-		// Check if last 'overlapLen' words of prev match first 'overlapLen' of curr
-		prevSuffix := prev[len(prev)-overlapLen:]
-		currPrefix := curr[:overlapLen]
+	// Try progressively shorter suffixes of prev
+	// Start from a reasonable suffix length (don't try the entire prev)
+	maxSuffixLen := min(len(prev), len(curr))
 
-		if wordsEqual(prevSuffix, currPrefix) {
-			return overlapLen
+	for suffixLen := maxSuffixLen; suffixLen >= 3; suffixLen-- {
+		suffix := prev[len(prev)-suffixLen:]
+
+		// Find this suffix in curr
+		idx := strings.Index(curr, suffix)
+		if idx != -1 {
+			return idx + suffixLen
+		}
+	}
+
+	// No substantial suffix found, try word-level matching as fallback
+	return findWordLevelOverlap(prev, curr)
+}
+
+// findWordLevelOverlap finds overlap using word boundaries when character matching fails.
+func findWordLevelOverlap(prev, curr string) int {
+	prevWords := strings.Fields(prev)
+	currWords := strings.Fields(curr)
+
+	if len(prevWords) == 0 || len(currWords) == 0 {
+		return 0
+	}
+
+	// Try to find the last few words of prev at the start of curr
+	maxWords := min(len(prevWords), len(currWords), 5)
+
+	for numWords := maxWords; numWords >= 1; numWords-- {
+		// Get last numWords from prev
+		prevSuffix := prevWords[len(prevWords)-numWords:]
+
+		// Check if currWords starts with these words (with fuzzy matching)
+		if wordsMatchFuzzy(prevSuffix, currWords[:numWords]) {
+			// Found match, return position after these words
+			matchedText := strings.Join(currWords[:numWords], " ")
+			idx := strings.Index(curr, matchedText)
+			if idx != -1 {
+				return idx + len(matchedText)
+			}
+			// Fallback: just skip numWords worth
+			pos := 0
+			for i := 0; i < numWords && i < len(currWords); i++ {
+				pos = strings.Index(curr[pos:], currWords[i])
+				if pos == -1 {
+					return 0
+				}
+				pos += len(currWords[i])
+			}
+			return pos
 		}
 	}
 
 	return 0
 }
 
-// wordsEqual compares two word slices case-insensitively.
-func wordsEqual(a, b []string) bool {
+// wordsMatchFuzzy checks if two word slices match, allowing edit distance of 1 per word.
+func wordsMatchFuzzy(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
 	}
 	for i := range a {
-		if !strings.EqualFold(a[i], b[i]) {
+		if a[i] != b[i] && fuzzy.LevenshteinDistance(a[i], b[i]) > 1 {
 			return false
 		}
 	}

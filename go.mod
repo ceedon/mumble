@@ -8,6 +8,11 @@ require (
 )
 
 require (
+	github.com/lithammer/fuzzysearch v1.1.8 // indirect
+	golang.org/x/text v0.9.0 // indirect
+)
+
+require (
 	github.com/ggerganov/whisper.cpp/bindings/go v0.0.0-20260116121605-f53dc74843e9
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect

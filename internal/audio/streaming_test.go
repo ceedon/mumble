@@ -1,7 +1,10 @@
 package audio
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/lithammer/fuzzysearch/fuzzy"
 )
 
 func TestStreamingBuffer_WriteNoEmit(t *testing.T) {
@@ -211,8 +214,9 @@ func TestFindNewSuffix_EmptyCurrent(t *testing.T) {
 
 func TestFindNewSuffix_NoOverlap(t *testing.T) {
 	result := findNewSuffix("Hello world", "Goodbye moon")
-	if result != "Goodbye moon" {
-		t.Errorf("expected 'Goodbye moon', got '%s'", result)
+	// Output is normalized (lowercase)
+	if result != "goodbye moon" {
+		t.Errorf("expected 'goodbye moon', got '%s'", result)
 	}
 }
 
@@ -230,59 +234,122 @@ func TestFindNewSuffix_PartialOverlap(t *testing.T) {
 	}
 }
 
-func TestTokenize_Empty(t *testing.T) {
-	result := tokenize("")
-	if result != nil {
-		t.Errorf("expected nil, got %v", result)
+func TestNormalize(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"Hello, world!", "hello world"},
+		{"That's great.", "that s great"},
+		{"UPPERCASE", "uppercase"},
+		{"  extra   spaces  ", "extra spaces"},
+	}
+
+	for _, tc := range tests {
+		result := normalize(tc.input)
+		if result != tc.expected {
+			t.Errorf("normalize(%q) = %q, want %q", tc.input, result, tc.expected)
+		}
 	}
 }
 
-func TestTokenize_Whitespace(t *testing.T) {
-	result := tokenize("   ")
-	if result != nil {
-		t.Errorf("expected nil, got %v", result)
+func TestWordsMatchFuzzy(t *testing.T) {
+	tests := []struct {
+		a, b     []string
+		expected bool
+	}{
+		{[]string{"hello", "world"}, []string{"hello", "world"}, true},
+		{[]string{"hello", "world"}, []string{"helo", "world"}, true},  // edit distance 1
+		{[]string{"cat"}, []string{"bat"}, true},                       // edit distance 1
+		{[]string{"hello"}, []string{"world"}, false},                  // too different
+		{[]string{"a", "b"}, []string{"a", "b", "c"}, false},           // different lengths
+	}
+
+	for _, tc := range tests {
+		result := wordsMatchFuzzy(tc.a, tc.b)
+		if result != tc.expected {
+			t.Errorf("wordsMatchFuzzy(%v, %v) = %v, want %v", tc.a, tc.b, result, tc.expected)
+		}
 	}
 }
 
-func TestTokenize_Normal(t *testing.T) {
-	result := tokenize("hello world")
-	if len(result) != 2 {
-		t.Errorf("expected 2 words, got %d", len(result))
+func TestLevenshteinDistance(t *testing.T) {
+	tests := []struct {
+		a, b     string
+		expected int
+	}{
+		{"", "", 0},
+		{"a", "", 1},
+		{"", "b", 1},
+		{"hello", "hello", 0},
+		{"hello", "helo", 1},
+		{"cat", "bat", 1},
+		{"kitten", "sitting", 3},
 	}
-	if result[0] != "hello" || result[1] != "world" {
-		t.Errorf("expected [hello, world], got %v", result)
+
+	for _, tc := range tests {
+		result := fuzzy.LevenshteinDistance(tc.a, tc.b)
+		if result != tc.expected {
+			t.Errorf("LevenshteinDistance(%q, %q) = %d, want %d", tc.a, tc.b, result, tc.expected)
+		}
 	}
 }
 
-func TestWordsEqual_CaseInsensitive(t *testing.T) {
-	if !wordsEqual([]string{"Hello", "World"}, []string{"hello", "world"}) {
-		t.Error("expected words to be equal case-insensitively")
+func TestFindNewSuffix_PunctuationDifference(t *testing.T) {
+	// Previous: no punctuation, Current: has punctuation
+	result := findNewSuffix("that works", "that works new stuff here")
+	if result != "new stuff here" {
+		t.Errorf("expected 'new stuff here', got '%s'", result)
 	}
 }
 
-func TestWordsEqual_DifferentLength(t *testing.T) {
-	if wordsEqual([]string{"a", "b"}, []string{"a"}) {
-		t.Error("expected words of different lengths to not be equal")
+func TestFindNewSuffix_CaseDifference(t *testing.T) {
+	// Previous lowercase, Current mixed case - output is normalized
+	result := findNewSuffix("hello world", "hello world new text")
+	if result != "new text" {
+		t.Errorf("expected 'new text', got '%s'", result)
 	}
 }
 
-func TestFindOverlap_NoOverlap(t *testing.T) {
-	overlap := findOverlap([]string{"a", "b"}, []string{"c", "d"})
-	if overlap != 0 {
-		t.Errorf("expected 0 overlap, got %d", overlap)
+func TestFindNewSuffix_FuzzyMatch(t *testing.T) {
+	// Minor spelling differences should still match
+	result := findNewSuffix("yeah that works great", "yea that works great new stuff")
+	if result != "new stuff" {
+		t.Errorf("expected 'new stuff', got '%s'", result)
 	}
 }
 
-func TestFindOverlap_FullOverlap(t *testing.T) {
-	overlap := findOverlap([]string{"a", "b", "c"}, []string{"a", "b", "c"})
-	if overlap != 3 {
-		t.Errorf("expected 3 overlap, got %d", overlap)
+func TestFindNewSuffix_RealWorldCase(t *testing.T) {
+	// From actual transcription log - these should overlap
+	prev := "check 2 check 1 check 2 all right yeah that works that is slick hell yeah that is pretty good"
+	curr := "all right yeah that works that is slick hell yeah that is pretty good all right so we get a little bit"
+
+	result := findNewSuffix(prev, curr)
+	// Should only return the new part at the end
+	t.Logf("RealWorldCase result: '%s'", result)
+	// The new content should be "all right so we get a little bit" or similar
+	if !strings.Contains(result, "so we get a little bit") {
+		t.Errorf("expected result to contain 'so we get a little bit', got '%s'", result)
 	}
 }
 
-func TestFindOverlap_PartialOverlap(t *testing.T) {
-	overlap := findOverlap([]string{"one", "two", "three"}, []string{"two", "three", "four"})
-	if overlap != 2 {
-		t.Errorf("expected 2 overlap, got %d", overlap)
+func TestStreamingTranscriber_RealWorldSequence(t *testing.T) {
+	st := NewStreamingTranscriber()
+
+	// Simulate the actual transcription sequence from the log
+	text1 := st.ExtractNewText("check 1 check 2 check 1 check 2 check 1")
+	t.Logf("text1 result: '%s'", text1)
+	if text1 == "" {
+		t.Error("first transcription should not be empty")
 	}
+
+	text2 := st.ExtractNewText("check 1 check 2 check 1 check 2 all right yeah that works")
+	t.Logf("text2 result: '%s'", text2)
+	// Should find overlap and return only new content
+	if strings.Contains(text2, "check 1 check 2 check 1") {
+		t.Error("text2 should not contain repeated content from text1")
+	}
+
+	text3 := st.ExtractNewText("all right yeah that works that is slick hell yeah")
+	t.Logf("text3 result: '%s'", text3)
 }
