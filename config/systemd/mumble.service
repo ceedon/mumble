@@ -1,0 +1,16 @@
+[Unit]
+Description=Mumble Real-time Audio Transcription Service
+After=network.target sound.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+
+# User-specific paths - no root required
+ExecStart=%h/.local/bin/mumble run --config %h/.config/mumble/config.toml
+
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,49 @@
+[service]
+# User-local directories (no root required)
+# Use XDG Base Directory Specification paths
+# Default: ~/.local/state/mumble/
+pid_file = "~/.local/state/mumble/mumble.pid"
+log_file = "~/.local/state/mumble/transcription.log"
+log_level = "info"
+
+[audio]
+source = "alsa"
+device = "default"
+sample_rate = 16000
+channels = 1
+buffer_size = 3072
+
+[whisper]
+# Default: ~/.local/share/mumble/models/ggml-small.bin
+model_path = "~/.local/share/mumble/models/ggml-small.bin"
+model_size = "small"
+language = "auto"
+threads = 4
+
+[transcription]
+chunk_size = 30
+overlap = 5
+confidence_threshold = 0.5
+
+[output]
+log_format = "text"
+include_timestamps = true
+file_rotation = "daily"
+max_file_size_mb = 100
+
+[api]
+enabled = true
+port = 8080
+host = "127.0.0.1"
+auth_token = ""
+
+[webhooks]
+enabled = false
+url = ""
+timeout = 5000
+
+[hotkeys]
+start = "Ctrl+Alt+R"
+stop = "Ctrl+Alt+S"
+pause = "Ctrl+Alt+P"
+toggle_source = "Ctrl+Alt+M"
