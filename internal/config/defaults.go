@@ -16,8 +16,8 @@ func Default() *Config {
 			BufferSize: 3072,
 		},
 		Whisper: WhisperConfig{
-			ModelPath: DefaultModelPath(),
-			ModelSize: "small",
+			ModelPath: "", // Resolved from ModelSize if empty
+			ModelSize: DefaultModelSize,
 			Language:  "auto",
 			Threads:   4,
 		},

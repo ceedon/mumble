@@ -88,6 +88,9 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
 
+	// Resolve computed fields (e.g., model path from model size)
+	cfg.Resolve()
+
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid config: %w", err)
 	}
@@ -104,8 +107,19 @@ func LoadOrDefault(path string) (*Config, error) {
 	expandedPath := ExpandPath(path)
 
 	if _, err := os.Stat(expandedPath); os.IsNotExist(err) {
-		return Default(), nil
+		cfg := Default()
+		cfg.Resolve()
+		return cfg, nil
 	}
 
 	return Load(path)
+}
+
+// Resolve fills in computed fields based on other configuration values.
+// This should be called after loading config from file.
+func (c *Config) Resolve() {
+	// If ModelPath is empty, derive it from ModelSize
+	if c.Whisper.ModelPath == "" {
+		c.Whisper.ModelPath = ModelPathForSize(c.Whisper.ModelSize)
+	}
 }

@@ -7,17 +7,26 @@ log_file = "~/.local/state/mumble/transcription.log"
 log_level = "info"
 
 [audio]
-source = "alsa"
+# Audio source: pipewire, pulseaudio, or alsa
+source = "pipewire"
 device = "default"
 sample_rate = 16000
 channels = 1
 buffer_size = 3072
 
 [whisper]
-# Default: ~/.local/share/mumble/models/ggml-small.bin
-model_path = "~/.local/share/mumble/models/ggml-small.bin"
+# Model size: tiny (~75MB), base (~142MB), small (~466MB), medium (~1.5GB), large (~2.9GB)
+# Smaller = faster but less accurate. Tiny is good for real-time, small for quality.
 model_size = "small"
+
+# Model path is auto-derived from model_size: ~/.local/share/mumble/models/ggml-{size}.bin
+# Only set this if using a custom model location:
+# model_path = "~/.local/share/mumble/models/ggml-small.bin"
+
+# Language: "auto" for auto-detect, or ISO 639-1 code (e.g., "en", "es", "fr")
 language = "auto"
+
+# Number of CPU threads for inference (1-64)
 threads = 4
 
 [transcription]

@@ -179,9 +179,21 @@ The `runService()` function has TODO comments showing where to:
 | **TOTAL** | **< 3s** | ~7s | Optimization needed for real-time |
 
 **Note**: Current whisper inference is ~3x real-time with small model. For real-time dictation, consider:
-- Using `tiny` model (~1.5s for 2s audio)
+- Using `tiny` model (~1.5s for 2s audio) - set `model_size = "tiny"` in config
 - Shorter audio chunks (5-10s vs 30s)
 - GPU acceleration (CUDA/Metal)
+
+### Model Configuration
+```toml
+[whisper]
+# Model size: tiny (~75MB), base (~142MB), small (~466MB), medium (~1.5GB), large (~2.9GB)
+# Smaller = faster but less accurate. Tiny is good for real-time, small for quality.
+model_size = "tiny"  # or "base", "small", "medium", "large"
+
+# Model path is auto-derived from model_size
+# Only set this if using a custom model location:
+# model_path = "/custom/path/to/model.bin"
+```
 
 ### Error Strategy
 | Phase | Error Type | Action |
@@ -262,4 +274,4 @@ make model-list              # List downloaded models
 
 ---
 
-*Last updated: 2026-01-19 - Whisper integration complete with CGO bindings*
+*Last updated: 2026-01-19 - Added model switching support (tiny/base/small/medium/large)*

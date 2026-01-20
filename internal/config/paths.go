@@ -62,10 +62,21 @@ func DefaultLogPath() string {
 	return filepath.Join(StateDir(), "transcription.log")
 }
 
-// DefaultModelPath returns the default model file path.
+// DefaultModelPath returns the default model file path for the default model size.
 func DefaultModelPath() string {
-	return filepath.Join(DataDir(), "models", "ggml-small.bin")
+	return ModelPathForSize(DefaultModelSize)
 }
+
+// ModelPathForSize returns the model file path for a given model size.
+func ModelPathForSize(size string) string {
+	return filepath.Join(DataDir(), "models", "ggml-"+size+".bin")
+}
+
+// DefaultModelSize is the default whisper model to use.
+const DefaultModelSize = "small"
+
+// ValidModelSizes contains all supported whisper model sizes.
+var ValidModelSizes = []string{"tiny", "base", "small", "medium", "large"}
 
 // ExpandPath expands ~ to the user's home directory.
 func ExpandPath(path string) string {
