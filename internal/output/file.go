@@ -102,9 +102,9 @@ func (f *RotatingFile) ensureOpen() error {
 		return fmt.Errorf("failed to create log directory: %w", err)
 	}
 
-	path := f.currentPath()
-
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	// Always write to basePath (e.g., transcription.log)
+	// Old files get renamed with timestamps on rotation
+	file, err := os.OpenFile(f.basePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return fmt.Errorf("failed to open log file: %w", err)
 	}
@@ -122,25 +122,6 @@ func (f *RotatingFile) ensureOpen() error {
 	f.currentHour = time.Now().Hour()
 
 	return nil
-}
-
-func (f *RotatingFile) currentPath() string {
-	switch f.rotation {
-	case RotationDaily:
-		date := time.Now().Format("2006-01-02")
-		ext := filepath.Ext(f.basePath)
-		base := f.basePath[:len(f.basePath)-len(ext)]
-		return fmt.Sprintf("%s-%s%s", base, date, ext)
-
-	case RotationHourly:
-		ts := time.Now().Format("2006-01-02-15")
-		ext := filepath.Ext(f.basePath)
-		base := f.basePath[:len(f.basePath)-len(ext)]
-		return fmt.Sprintf("%s-%s%s", base, ts, ext)
-
-	default:
-		return f.basePath
-	}
 }
 
 func (f *RotatingFile) needsRotation(additionalBytes int) bool {
@@ -170,13 +151,24 @@ func (f *RotatingFile) rotate() error {
 		f.file = nil
 	}
 
-	// For size-based rotation, rename the old file
-	if f.rotation == RotationSize {
-		ts := time.Now().Format("20060102-150405")
-		ext := filepath.Ext(f.basePath)
-		base := f.basePath[:len(f.basePath)-len(ext)]
-		newPath := fmt.Sprintf("%s-%s%s", base, ts, ext)
+	// Rename old file with timestamp
+	// This allows `tail -f transcription.log` to work continuously
+	ext := filepath.Ext(f.basePath)
+	base := f.basePath[:len(f.basePath)-len(ext)]
 
+	var newPath string
+	switch f.rotation {
+	case RotationDaily:
+		// Use the date we were writing to (not current time)
+		newPath = fmt.Sprintf("%s-%s%s", base, f.currentDate, ext)
+	case RotationHourly:
+		newPath = fmt.Sprintf("%s-%s-%02d%s", base, f.currentDate, f.currentHour, ext)
+	case RotationSize:
+		ts := time.Now().Format("20060102-150405")
+		newPath = fmt.Sprintf("%s-%s%s", base, ts, ext)
+	}
+
+	if newPath != "" {
 		if err := os.Rename(f.basePath, newPath); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("failed to rotate log file: %w", err)
 		}
@@ -191,7 +183,5 @@ func (f *RotatingFile) rotate() error {
 
 // Path returns the current file path.
 func (f *RotatingFile) Path() string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.currentPath()
+	return f.basePath
 }
