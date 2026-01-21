@@ -131,11 +131,9 @@ func (c *OutputConfig) Validate() error {
 	validFormats := map[string]bool{
 		"text": true,
 		"json": true,
-		"srt":  true,
-		"vtt":  true,
 	}
 	if !validFormats[c.LogFormat] {
-		return fmt.Errorf("invalid log_format %q: must be text, json, srt, or vtt", c.LogFormat)
+		return fmt.Errorf("invalid log_format %q: must be text or json", c.LogFormat)
 	}
 	validRotations := map[string]bool{
 		"daily":  true,

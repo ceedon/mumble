@@ -49,43 +49,6 @@ func (r *Result) JSON() ([]byte, error) {
 	return json.Marshal(r)
 }
 
-// SRT returns the result in SRT subtitle format.
-func (r *Result) SRT() string {
-	var result string
-	for i, seg := range r.Segments {
-		result += fmt.Sprintf("%d\n", i+1)
-		result += fmt.Sprintf("%s --> %s\n", formatSRTTime(seg.Start), formatSRTTime(seg.End))
-		result += seg.Text + "\n\n"
-	}
-	return result
-}
-
-// VTT returns the result in WebVTT subtitle format.
-func (r *Result) VTT() string {
-	result := "WEBVTT\n\n"
-	for _, seg := range r.Segments {
-		result += fmt.Sprintf("%s --> %s\n", formatVTTTime(seg.Start), formatVTTTime(seg.End))
-		result += seg.Text + "\n\n"
-	}
-	return result
-}
-
-func formatSRTTime(d time.Duration) string {
-	h := int(d.Hours())
-	m := int(d.Minutes()) % 60
-	s := int(d.Seconds()) % 60
-	ms := int(d.Milliseconds()) % 1000
-	return fmt.Sprintf("%02d:%02d:%02d,%03d", h, m, s, ms)
-}
-
-func formatVTTTime(d time.Duration) string {
-	h := int(d.Hours())
-	m := int(d.Minutes()) % 60
-	s := int(d.Seconds()) % 60
-	ms := int(d.Milliseconds()) % 1000
-	return fmt.Sprintf("%02d:%02d:%02d.%03d", h, m, s, ms)
-}
-
 // TimestampedLine returns a formatted line with timestamp for logging.
 func (r *Result) TimestampedLine() string {
 	ts := r.ProcessedAt.Format("2006-01-02 15:04:05")
