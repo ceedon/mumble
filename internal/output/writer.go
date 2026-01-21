@@ -44,7 +44,7 @@ func (w *Writer) Write(result *whisper.Result) error {
 		return fmt.Errorf("format error: %w", err)
 	}
 
-	if data == nil || len(data) == 0 {
+	if len(data) == 0 {
 		return nil
 	}
 
