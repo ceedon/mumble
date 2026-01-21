@@ -29,8 +29,7 @@ make test                     # ✅ 60+ tests pass (audio, whisper, transcriptio
 
 ```
 mumble/
-├── cmd/mumble/
-│   └── main.go              # ✅ Thin entry point (11 lines)
+├── main.go                  # ✅ Thin entry point (11 lines)
 ├── internal/
 │   ├── cli/                 # ✅ Cobra command definitions
 │   │   ├── root.go
@@ -95,7 +94,7 @@ mumble/
 - ✅ Extract config into `internal/config/` with full 8-section struct
 - ✅ Extract daemon management into `internal/daemon/` with atomic PID locking
 - ✅ Extract CLI commands into `internal/cli/`
-- ✅ Slim down `cmd/mumble/main.go` to thin entry point
+- ✅ Slim down `main.go` to thin entry point
 - ✅ Delete empty `pkg/` directories
 - ✅ Clean up go.mod (53 → 4 dependencies)
 

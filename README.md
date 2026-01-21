@@ -207,7 +207,7 @@ make lint         # Run linter
 
 ```
 mumble/
-├── cmd/mumble/           # CLI entry point
+├── main.go               # CLI entry point
 ├── internal/
 │   ├── cli/              # Cobra commands (start, stop, status, configure)
 │   ├── config/           # Configuration management

@@ -3,7 +3,6 @@
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BINARY := mumble
 BUILD_DIR := bin
-CMD_DIR := cmd/mumble
 LDFLAGS := -ldflags "-X main.Version=$(VERSION)"
 
 # Whisper.cpp configuration
@@ -28,13 +27,13 @@ all: whisper build
 build: $(WHISPER_LIB)
 	@echo "Building $(BINARY)..."
 	@mkdir -p $(BUILD_DIR)
-	go build -tags whisper $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) ./$(CMD_DIR)
+	go build -tags whisper $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) .
 
 # Build without whisper (for testing non-whisper code)
 build-stub:
 	@echo "Building $(BINARY) (stub mode, no whisper.cpp required)..."
 	@mkdir -p $(BUILD_DIR)
-	CGO_ENABLED=0 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) ./$(CMD_DIR)
+	CGO_ENABLED=0 go build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY) .
 
 clean:
 	@echo "Cleaning..."
