@@ -15,11 +15,6 @@ var ErrWhisperNotAvailable = errors.New("whisper.cpp not available: rebuild with
 // WhisperTranscriber is a stub when whisper.cpp is not available.
 type WhisperTranscriber struct{}
 
-// NewTranscriber returns a stub transcriber when whisper.cpp is not available.
-func NewTranscriber(opts Options) *WhisperTranscriber {
-	return &WhisperTranscriber{}
-}
-
 // NewTranscriberFromConfig returns a stub transcriber when whisper.cpp is not available.
 func NewTranscriberFromConfig(cfg *config.WhisperConfig) *WhisperTranscriber {
 	return &WhisperTranscriber{}

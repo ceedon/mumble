@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"syscall"
 
 	"github.com/ceedon/mumble/internal/config"
 )
@@ -47,11 +46,6 @@ func (d *Daemon) PID() int {
 // PIDPath returns the PID file path.
 func (d *Daemon) PIDPath() string {
 	return d.pidFile.Path()
-}
-
-// WaitForShutdown blocks until a shutdown signal is received.
-func (d *Daemon) WaitForShutdown() os.Signal {
-	return d.signals.WaitForShutdown()
 }
 
 // Context returns a context that is canceled on shutdown.
@@ -124,13 +118,4 @@ func IsAlreadyRunning(pidPath string) (bool, int, error) {
 	}
 
 	return status.Running, status.PID, nil
-}
-
-// CheckHealth checks if a process is responding to signals.
-func CheckHealth(pid int) bool {
-	process, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-	return process.Signal(syscall.Signal(0)) == nil
 }

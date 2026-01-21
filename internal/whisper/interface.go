@@ -38,15 +38,3 @@ type Options struct {
 	SpeedUp     bool    // Speed up audio 2x (reduces accuracy)
 	Temperature float32 // Sampling temperature (0.0 = greedy)
 }
-
-// DefaultOptions returns sensible default options.
-func DefaultOptions() Options {
-	return Options{
-		Language:    "auto",
-		Threads:     4,
-		Translate:   false,
-		NoContext:   false,
-		SpeedUp:     false,
-		Temperature: 0.0,
-	}
-}

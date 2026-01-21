@@ -19,6 +19,15 @@ func hasParec() bool {
 	return err == nil
 }
 
+// testFormat returns the Whisper-compatible format for testing.
+func testFormat() Format {
+	return Format{
+		SampleRate: WhisperSampleRate,
+		Channels:   1,
+		BitDepth:   16,
+	}
+}
+
 func TestListDevices(t *testing.T) {
 	if !hasAudioSystem() {
 		t.Skip("pactl not available, skipping device enumeration test")
@@ -70,16 +79,6 @@ func TestListDevices_GracefulFallback(t *testing.T) {
 	}
 }
 
-func TestCheckDependencies(t *testing.T) {
-	err := CheckDependencies()
-	if hasParec() && err != nil {
-		t.Errorf("CheckDependencies failed but parec is available: %v", err)
-	}
-	if !hasParec() && err == nil {
-		t.Error("CheckDependencies should fail when parec is not available")
-	}
-}
-
 func TestPipeWireCapturer_Open(t *testing.T) {
 	if !hasParec() {
 		t.Skip("parec not available, skipping Open test")
@@ -88,7 +87,7 @@ func TestPipeWireCapturer_Open(t *testing.T) {
 	c := NewPipeWireCapturer()
 
 	// Valid open
-	err := c.Open("default", DefaultFormat())
+	err := c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -133,7 +132,7 @@ func TestPipeWireCapturer_OpenInvalidDevice(t *testing.T) {
 
 	c := NewPipeWireCapturer()
 
-	err := c.Open("nonexistent_device_12345", DefaultFormat())
+	err := c.Open("nonexistent_device_12345", testFormat())
 	if err != ErrDeviceNotFound {
 		t.Errorf("expected ErrDeviceNotFound, got %v", err)
 	}
@@ -146,7 +145,7 @@ func TestPipeWireCapturer_StartStop(t *testing.T) {
 
 	c := NewPipeWireCapturer()
 
-	err := c.Open("default", DefaultFormat())
+	err := c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -191,7 +190,7 @@ func TestPipeWireCapturer_CaptureData(t *testing.T) {
 
 	c := NewPipeWireCapturer()
 
-	err := c.Open("default", DefaultFormat())
+	err := c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -254,7 +253,7 @@ func TestPipeWireCapturer_StopMethod(t *testing.T) {
 
 	c := NewPipeWireCapturer()
 
-	err := c.Open("default", DefaultFormat())
+	err := c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -293,7 +292,7 @@ func TestPipeWireCapturer_DoubleStart(t *testing.T) {
 
 	c := NewPipeWireCapturer()
 
-	err := c.Open("default", DefaultFormat())
+	err := c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("Open failed: %v", err)
 	}
@@ -346,7 +345,7 @@ func TestPipeWireCapturer_ReopenAfterClose(t *testing.T) {
 	c := NewPipeWireCapturer()
 
 	// First open
-	err := c.Open("default", DefaultFormat())
+	err := c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("First Open failed: %v", err)
 	}
@@ -355,7 +354,7 @@ func TestPipeWireCapturer_ReopenAfterClose(t *testing.T) {
 	c.Close()
 
 	// Reopen
-	err = c.Open("default", DefaultFormat())
+	err = c.Open("default", testFormat())
 	if err != nil {
 		t.Fatalf("Reopen failed: %v", err)
 	}

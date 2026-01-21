@@ -38,15 +38,6 @@ func StateDir() string {
 	return filepath.Join(homeDir(), ".local", "state", AppName)
 }
 
-// CacheDir returns the XDG cache directory for mumble.
-// Default: ~/.cache/mumble
-func CacheDir() string {
-	if xdg := os.Getenv("XDG_CACHE_HOME"); xdg != "" {
-		return filepath.Join(xdg, AppName)
-	}
-	return filepath.Join(homeDir(), ".cache", AppName)
-}
-
 // DefaultConfigPath returns the default config file path.
 func DefaultConfigPath() string {
 	return filepath.Join(ConfigDir(), "config.toml")
@@ -60,11 +51,6 @@ func DefaultPIDPath() string {
 // DefaultLogPath returns the default transcription log path.
 func DefaultLogPath() string {
 	return filepath.Join(StateDir(), "transcription.log")
-}
-
-// DefaultModelPath returns the default model file path for the default model size.
-func DefaultModelPath() string {
-	return ModelPathForSize(DefaultModelSize)
 }
 
 // ModelPathForSize returns the model file path for a given model size.

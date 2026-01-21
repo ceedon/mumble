@@ -375,11 +375,3 @@ func ListDevices() ([]string, error) {
 
 	return devices, nil
 }
-
-// CheckDependencies verifies that required audio tools are available.
-func CheckDependencies() error {
-	if _, err := exec.LookPath("parec"); err != nil {
-		return fmt.Errorf("parec not found: please install pulseaudio-utils package")
-	}
-	return nil
-}

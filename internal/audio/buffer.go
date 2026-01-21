@@ -24,11 +24,6 @@ func NewRingBuffer(capacity int) *RingBuffer {
 	}
 }
 
-// NewRingBufferDuration creates a ring buffer for the specified duration in seconds.
-func NewRingBufferDuration(seconds int, sampleRate int) *RingBuffer {
-	return NewRingBuffer(seconds * sampleRate)
-}
-
 // Write adds samples to the buffer, overwriting oldest data if full.
 func (b *RingBuffer) Write(samples []float32) {
 	b.mu.Lock()

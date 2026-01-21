@@ -261,15 +261,3 @@ func (p *Pipeline) Close() error {
 
 	return errors.Join(errs...)
 }
-
-// Metrics returns the pipeline metrics.
-func (p *Pipeline) Metrics() *Metrics {
-	return p.metrics
-}
-
-// IsRunning returns true if the pipeline is running.
-func (p *Pipeline) IsRunning() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.running
-}

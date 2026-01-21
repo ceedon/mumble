@@ -185,19 +185,6 @@ func TestStreamingTranscriber_ExtractNewText_MultiWordOverlap(t *testing.T) {
 	}
 }
 
-func TestStreamingTranscriber_Reset(t *testing.T) {
-	st := NewStreamingTranscriber()
-
-	st.ExtractNewText("Hello world")
-	st.Reset()
-
-	// After reset, all text should be new
-	newText := st.ExtractNewText("Hello again")
-	if newText != "Hello again" {
-		t.Errorf("expected 'Hello again', got '%s'", newText)
-	}
-}
-
 func TestFindNewSuffix_EmptyPrevious(t *testing.T) {
 	result := findNewSuffix("", "Hello world")
 	if result != "Hello world" {

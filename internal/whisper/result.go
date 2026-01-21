@@ -23,22 +23,6 @@ type Result struct {
 	ProcessedAt time.Time     `json:"processed_at"`
 }
 
-// NewResult creates a new transcription result.
-func NewResult(text string, segments []Segment, language string) *Result {
-	var duration time.Duration
-	if len(segments) > 0 {
-		duration = segments[len(segments)-1].End
-	}
-
-	return &Result{
-		Text:        text,
-		Segments:    segments,
-		Language:    language,
-		Duration:    duration,
-		ProcessedAt: time.Now(),
-	}
-}
-
 // String returns the transcribed text.
 func (r *Result) String() string {
 	return r.Text

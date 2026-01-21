@@ -103,13 +103,6 @@ func (s *StreamingTranscriber) ExtractNewText(fullText string) string {
 	return strings.TrimSpace(newText)
 }
 
-// Reset clears the transcription history.
-func (s *StreamingTranscriber) Reset() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.lastText = ""
-}
-
 // findNewSuffix finds text in 'current' that is new compared to 'previous'.
 // Uses character-level longest common substring to find overlap, handling
 // Whisper's variable transcription without hardcoded word mappings.

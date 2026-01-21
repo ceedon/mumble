@@ -81,17 +81,6 @@ func (f *RotatingFile) Close() error {
 	return nil
 }
 
-// Sync flushes data to disk.
-func (f *RotatingFile) Sync() error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	if f.file != nil {
-		return f.file.Sync()
-	}
-	return nil
-}
-
 func (f *RotatingFile) ensureOpen() error {
 	if f.file != nil {
 		return nil
@@ -179,9 +168,4 @@ func (f *RotatingFile) rotate() error {
 
 	// Open new file
 	return f.ensureOpen()
-}
-
-// Path returns the current file path.
-func (f *RotatingFile) Path() string {
-	return f.basePath
 }

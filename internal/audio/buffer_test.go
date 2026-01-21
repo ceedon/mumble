@@ -141,15 +141,6 @@ func TestRingBuffer_ReadAll(t *testing.T) {
 	}
 }
 
-func TestRingBufferDuration_Creation(t *testing.T) {
-	buf := NewRingBufferDuration(30, 16000)
-
-	expectedCapacity := 30 * 16000
-	if buf.Capacity() != expectedCapacity {
-		t.Errorf("expected capacity %d, got %d", expectedCapacity, buf.Capacity())
-	}
-}
-
 func TestChunkBuffer_WriteNoChunk(t *testing.T) {
 	// 5 second chunks, 1 second overlap
 	cb := NewChunkBuffer(5, 1, 16000)

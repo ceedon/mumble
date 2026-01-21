@@ -21,20 +21,6 @@ func NewSignalHandler() *SignalHandler {
 	}
 }
 
-// WaitForShutdown blocks until a shutdown signal is received.
-// Returns the signal that triggered the shutdown.
-func (h *SignalHandler) WaitForShutdown() os.Signal {
-	signal.Notify(h.signals, syscall.SIGINT, syscall.SIGTERM)
-	defer signal.Stop(h.signals)
-
-	select {
-	case sig := <-h.signals:
-		return sig
-	case <-h.done:
-		return nil
-	}
-}
-
 // WaitForShutdownContext returns a context that is canceled on shutdown signal.
 func (h *SignalHandler) WaitForShutdownContext(parent context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(parent)
@@ -73,9 +59,4 @@ func SendSignal(pid int, sig syscall.Signal) error {
 // SendTerm sends SIGTERM to a process.
 func SendTerm(pid int) error {
 	return SendSignal(pid, syscall.SIGTERM)
-}
-
-// SendKill sends SIGKILL to a process.
-func SendKill(pid int) error {
-	return SendSignal(pid, syscall.SIGKILL)
 }
